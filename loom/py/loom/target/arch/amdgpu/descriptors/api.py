@@ -53,6 +53,8 @@ from .common import *
 from .control import _s_delay_alu_descriptor, _s_wait_xcnt_descriptor
 from .finalization import _finalize_amdgpu_descriptors
 from .memory_predication import with_preserving_memory_loads
+from ..rdna2_names import with_rdna3_names
+from .rdna2 import _AMDGPU_RDNA2_CORE_DESCRIPTOR_SET_BASE
 from .rdna4m import (
     _RDNA4M_IEEE_MINMAX_INSTRUCTION_ROWS,
     _RDNA4M_NUMERIC_MINMAX_INSTRUCTION_ROWS,
@@ -1471,6 +1473,15 @@ _AMDGPU_CORE_DESCRIPTOR_SET_BUILDERS = {
     ),
     # LLVM SISchedule.td models RDNA Write32Bit results at five cycles.
     # Use that estimate for VALU-produced SGPRs independently of class latency.
+    # RDNA2 reads the RDNA3 overlay rows: its XML is renamed to RDNA3 spellings
+    # (rdna2_names.py). No s_delay_alu, no VOPD, no WMMA.
+    "rdna2": _AmdgpuCoreDescriptorSetBuilder(
+        valu_sgpr_separation_cycles=5,
+        lds_bits_per_lane_per_cycle=32,
+        base=_AMDGPU_RDNA2_CORE_DESCRIPTOR_SET_BASE,
+        overlay_rows=_rdna2_core_overlays,
+        overlay_descriptors=_rdna2_core_overlay_descriptors,
+    ),
     "rdna3": _AmdgpuCoreDescriptorSetBuilder(
         valu_sgpr_separation_cycles=5,
         # RDNA's 32 banks serve 32 dwords per cycle for a SIMD32 issue pass.
@@ -1787,6 +1798,8 @@ def _build_amdgpu_core_descriptor_set_from_specs(
                 f"AMDGPU descriptor target '{target}' is missing ISA XML key "
                 f"'{isa_info.isa_xml_key}'"
             ) from exc
+        if isa_info.isa_xml_key == "rdna2":
+            spec = with_rdna3_names(spec)
         if (
             spec.architecture_name != isa_info.isa_architecture_name
             or spec.architecture_id != isa_info.isa_architecture_id

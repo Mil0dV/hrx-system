@@ -397,6 +397,13 @@ AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAGS_CDNA_GFX9 = (
     | AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAG_DX10_CLAMP_AND_IEEE_MODE
     | AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAG_PACKED_WORKITEM_ID
 )
+# gfx10.3: separate work-item ID VGPRs (not packed) and no architected flat
+# scratch. Its flat-scratch init needs s_setreg, which no entry envelope emits
+# yet, so RDNA2 kernels are compiled without private segments for now.
+AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAGS_RDNA2 = (
+    AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAG_GFX10_SGPR_ENCODING
+    | AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAG_DX10_CLAMP_AND_IEEE_MODE
+)
 AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAGS_RDNA3 = (
     AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAG_ARCHITECTED_FLAT_SCRATCH
     | AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAG_GFX10_SGPR_ENCODING
@@ -542,6 +549,16 @@ AMDGPU_DESCRIPTOR_SET_ISA_CDNA4 = AmdgpuDescriptorSetIsaInfo(
     isa_architecture_name="AMD CDNA 4",
     isa_architecture_id=3,
     sopp_opcodes=AMDGPU_SOPP_OPCODE_INFO_CDNA,
+)
+
+# RDNA2's SOPP opcodes keep the gfx9 numbering (s_endpgm 0x1, s_branch 0x2, ...);
+# RDNA3 renumbered them. It has no s_delay_alu.
+AMDGPU_DESCRIPTOR_SET_ISA_RDNA2 = AmdgpuDescriptorSetIsaInfo(
+    isa_xml_key="rdna2",
+    isa_architecture_name="AMD RDNA 2",
+    isa_architecture_id=6,
+    sopp_opcodes=AMDGPU_SOPP_OPCODE_INFO_CDNA,
+    vop3_unused_source_value="0",
 )
 
 AMDGPU_DESCRIPTOR_SET_ISA_RDNA3 = AmdgpuDescriptorSetIsaInfo(
@@ -843,6 +860,13 @@ AMDGPU_KERNEL_DESCRIPTOR_INFO_CDNA_GFX9 = AmdgpuProcessorKernelDescriptorInfo(
     profile=AMDGPU_KERNEL_DESCRIPTOR_PROFILE_GFX9,
     flags=AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAGS_CDNA_GFX9,
     vgpr_granules=AmdgpuKernelDescriptorVgprGranules(wave32=8, wave64=8),
+)
+# The gfx11 profile's fields (RSRC1 WGP_MODE/MEM_ORDERED/FWD_PROGRESS, gfx10
+# SGPR encoding) are gfx10's; it writes nothing into RSRC3 that gfx10 reserves.
+AMDGPU_KERNEL_DESCRIPTOR_INFO_RDNA2_GFX10 = AmdgpuProcessorKernelDescriptorInfo(
+    profile=AMDGPU_KERNEL_DESCRIPTOR_PROFILE_GFX11,
+    flags=AMDGPU_KERNEL_DESCRIPTOR_ABI_FLAGS_RDNA2,
+    vgpr_granules=AmdgpuKernelDescriptorVgprGranules(wave32=8, wave64=4),
 )
 AMDGPU_KERNEL_DESCRIPTOR_INFO_RDNA3_GFX11 = AmdgpuProcessorKernelDescriptorInfo(
     profile=AMDGPU_KERNEL_DESCRIPTOR_PROFILE_GFX11,
@@ -1216,6 +1240,30 @@ def gfx10_processor_info(
     )
 
 
+def rdna2_processor_info(
+    processor: str,
+    elf_machine_flags: int,
+) -> AmdgpuProcessorInfo:
+    # No s_delay_alu and no VALU mask-write depctr on gfx10: those scheduling
+    # bits are gfx11's. No matrix cores.
+    return processor_info(
+        processor=processor,
+        elf_machine_flags=elf_machine_flags,
+        flags=AMDGPU_PROCESSOR_INFO_FLAG_HSACO_EMISSION,
+        descriptor_set_key="amdgpu.rdna2.core",
+        default_wavefront_size=32,
+        instructions=AMDGPU_PROCESSOR_INSTRUCTION_INFO_HALF_WAVE_PERMUTE,
+        kernel_descriptor=AMDGPU_KERNEL_DESCRIPTOR_INFO_RDNA2_GFX10,
+        max_wave_scratch_bytes=AMDGPU_GFX11_MAX_WAVE_SCRATCH_BYTES,
+        matrix_feature_profile=AMDGPU_MATRIX_FEATURE_PROFILE_NONE,
+        scheduling_bits=(
+            AMDGPU_PROCESSOR_SCHEDULING_FLAT_COUNTERS_IN_ORDER
+            | AMDGPU_PROCESSOR_SCHEDULING_VMEM_RESULT_WRITES_IN_ORDER
+        ),
+        occupancy=AMDGPU_OCCUPANCY_RDNA_1024,
+    )
+
+
 def rdna3_processor_info(
     processor: str,
     elf_machine_flags: int,
@@ -1497,6 +1545,19 @@ AMDGPU_DESCRIPTOR_SET_INFOS: tuple[AmdgpuDescriptorSetInfo, ...] = (
         ),
     ),
     AmdgpuDescriptorSetInfo(
+        generator_target="rdna2",
+        key="amdgpu.rdna2.core",
+        isa_infos=(AMDGPU_DESCRIPTOR_SET_ISA_RDNA2,),
+        # No VOPD dual issue on RDNA2.
+        flags=AMDGPU_DESCRIPTOR_SET_INFO_FLAGS_RDNA,
+        # 0x31016000 sets RESOURCE_LEVEL (bit 24), which gfx10 requires.
+        buffer_resource=AMDGPU_BUFFER_RESOURCE_INFO_BASE48_UNIFIED,
+        vector_memory=AmdgpuDescriptorSetVectorMemoryInfo(
+            cache_policy_encoding=AMDGPU_VECTOR_MEMORY_CACHE_POLICY_ENCODING_GFX11_GLC_SLC_DLC,
+            ordering_model=AMDGPU_MEMORY_ORDERING_MODEL_GFX11,
+        ),
+    ),
+    AmdgpuDescriptorSetInfo(
         generator_target="rdna3",
         key="amdgpu.rdna3.core",
         isa_infos=(AMDGPU_DESCRIPTOR_SET_ISA_RDNA3,),
@@ -1725,13 +1786,13 @@ AMDGPU_PROCESSOR_INFOS: tuple[AmdgpuProcessorInfo, ...] = (
         0x042,
         elf_feature_flags=AMDGPU_ELF_FEATURE_XNACK_ANY_V4,
     ),
-    gfx10_processor_info("gfx1030", 0x036),
-    gfx10_processor_info("gfx1031", 0x037),
-    gfx10_processor_info("gfx1032", 0x038),
-    gfx10_processor_info("gfx1033", 0x039),
-    gfx10_processor_info("gfx1034", 0x03E),
-    gfx10_processor_info("gfx1035", 0x03D),
-    gfx10_processor_info("gfx1036", 0x045),
+    rdna2_processor_info("gfx1030", 0x036),
+    rdna2_processor_info("gfx1031", 0x037),
+    rdna2_processor_info("gfx1032", 0x038),
+    rdna2_processor_info("gfx1033", 0x039),
+    rdna2_processor_info("gfx1034", 0x03E),
+    rdna2_processor_info("gfx1035", 0x03D),
+    rdna2_processor_info("gfx1036", 0x045),
     rdna3_processor_info(
         processor="gfx1100",
         elf_machine_flags=0x041,
@@ -2048,6 +2109,49 @@ AMDGPU_TARGET_INFOS: tuple[AmdgpuTargetInfo, ...] = (
         enum_value=25,
         doc="CDNA 2 gfx90a target row.",
         default_for_descriptor_set=True,
+    ),
+    AmdgpuTargetInfo(
+        target="gfx1030",
+        processor="gfx1030",
+        enum_value=26,
+        doc="RDNA 2 gfx1030 target row.",
+        default_for_descriptor_set=True,
+    ),
+    AmdgpuTargetInfo(
+        target="gfx1031",
+        processor="gfx1031",
+        enum_value=27,
+        doc="RDNA 2 gfx1031 target row.",
+    ),
+    AmdgpuTargetInfo(
+        target="gfx1032",
+        processor="gfx1032",
+        enum_value=28,
+        doc="RDNA 2 gfx1032 target row.",
+    ),
+    AmdgpuTargetInfo(
+        target="gfx1033",
+        processor="gfx1033",
+        enum_value=29,
+        doc="RDNA 2 gfx1033 target row.",
+    ),
+    AmdgpuTargetInfo(
+        target="gfx1034",
+        processor="gfx1034",
+        enum_value=30,
+        doc="RDNA 2 gfx1034 target row.",
+    ),
+    AmdgpuTargetInfo(
+        target="gfx1035",
+        processor="gfx1035",
+        enum_value=31,
+        doc="RDNA 2 gfx1035 target row.",
+    ),
+    AmdgpuTargetInfo(
+        target="gfx1036",
+        processor="gfx1036",
+        enum_value=32,
+        doc="RDNA 2 gfx1036 target row.",
     ),
 )
 

@@ -45,6 +45,7 @@ from .memory_candidates import (
     preserved_memory_descriptor_key,
     preserving_memory_descriptor_keys,
 )
+from .rdna2 import *
 from .rdna3 import *
 from .rdna4 import *
 from .rdna4m import *
@@ -1661,6 +1662,51 @@ def _gfx11_core_overlay_descriptors(
     )
 
 
+def _rdna2_overlay(overlay: AmdgpuDescriptorOverlay) -> AmdgpuDescriptorOverlay:
+    """An RDNA3 row as RDNA2 encodes it. gfx10 scratch has no SVE bit: a vector-address
+    access is the one whose SADDR is off (NULL, as the rows already fix it). The RDNA2
+    document lists M0 as an implicit input of its global and scratch accesses (not of
+    plain FLAT ones); the access does not use it."""
+    if overlay.encoding_name not in ("ENC_FLAT_GLOBAL", "ENC_FLAT_SCRATCH"):
+        return overlay
+    implicit = overlay.implicit_operands
+    if _IGNORE_REGISTER_MEMORY_M0 not in implicit:
+        implicit = (*implicit, _IGNORE_REGISTER_MEMORY_M0)
+    return replace(
+        overlay,
+        implicit_operands=implicit,
+        fixed_encoding_fields=tuple(
+            (name, value) for name, value in overlay.fixed_encoding_fields if name != "SVE"
+        ),
+    )
+
+
+@cache
+def _rdna2_core_overlays() -> tuple[AmdgpuDescriptorOverlay, ...]:
+    return tuple(_rdna2_overlay(overlay) for overlay in _gfx11_core_overlays())
+
+
+def _rdna2_core_overlay_descriptors(
+    spec: AmdgpuIsaFactSource,
+) -> tuple[Descriptor, ...]:
+    # Rows for instructions RDNA2 does not have (VOPD, WMMA, s_delay_alu, 16-bit
+    # ALU forms, permlane64, ...) are left out; every other row must materialize.
+    # Rows whose encoding RDNA2 lacks (VINTERP, VOP3 DPP16) are left out the same way.
+    known = spec.instruction_map(include_aliases=True)
+    overlays = tuple(
+        overlay
+        for overlay in _rdna2_core_overlays()
+        if overlay.instruction_name in known
+        and any(
+            encoding.encoding_name == overlay.encoding_name
+            for encoding in known[overlay.instruction_name].encodings
+        )
+    )
+    return _with_execution_mask_state_reads(
+        materialize_amdgpu_descriptor_overlays(spec, overlays)
+    )
+
+
 @cache
 def _gfx115x_core_overlays() -> tuple[AmdgpuDescriptorOverlay, ...]:
     overlays = (
@@ -2936,6 +2982,7 @@ def _amdgpu_core_descriptor_set_bases() -> tuple[DescriptorSet, ...]:
         _AMDGPU_GFX11_GENERIC_CORE_DESCRIPTOR_SET_BASE,
         _AMDGPU_GFX12_GENERIC_CORE_DESCRIPTOR_SET_BASE,
         _AMDGPU_GFX12_5_GENERIC_CORE_DESCRIPTOR_SET_BASE,
+        _AMDGPU_RDNA2_CORE_DESCRIPTOR_SET_BASE,
         _AMDGPU_RDNA3_CORE_DESCRIPTOR_SET_BASE,
         _AMDGPU_RDNA3_5_CORE_DESCRIPTOR_SET_BASE,
         _AMDGPU_RDNA4M_CORE_DESCRIPTOR_SET_BASE,
@@ -2972,6 +3019,8 @@ def _amdgpu_descriptor_ref_key_set() -> set[str]:
 
 
 __all__ = (
+    "_rdna2_core_overlay_descriptors",
+    "_rdna2_core_overlays",
     "_AMDGPU_CDNA2_CORE_DESCRIPTOR_SET_BASE",
     "_gfx90a_core_overlays",
     "_gfx90a_core_overlay_descriptors",

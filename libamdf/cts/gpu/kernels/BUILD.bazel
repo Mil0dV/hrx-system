@@ -167,6 +167,7 @@ _NATIVE_SOURCE_BY_CAPABILITY = {
     "descriptor_set_cdna2_core": "cdna2.loom",
     "descriptor_set_cdna3_core": "cdna3.loom",
     "descriptor_set_cdna4_core": "cdna4.loom",
+    "descriptor_set_rdna2_core": "rdna2.loom",
     "descriptor_set_rdna3_5_core": "rdna35.loom",
     "descriptor_set_rdna3_core": "rdna3.loom",
     "descriptor_set_rdna4_core": "rdna4.loom",

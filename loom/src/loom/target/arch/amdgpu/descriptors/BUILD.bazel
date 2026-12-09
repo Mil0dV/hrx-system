@@ -67,6 +67,7 @@ _AMDGPU_ISA_XML_ARGS = [
     "--isa-xml=cdna2:$(location @amdgpu_isa_xml//:amdgpu_isa_cdna2.xml)",
     "--isa-xml=cdna3:$(location @amdgpu_isa_xml//:amdgpu_isa_cdna3.xml)",
     "--isa-xml=cdna4:$(location @amdgpu_isa_xml//:amdgpu_isa_cdna4.xml)",
+    "--isa-xml=rdna2:$(location @amdgpu_isa_xml//:amdgpu_isa_rdna2.xml)",
     "--isa-xml=rdna3:$(location @amdgpu_isa_xml//:amdgpu_isa_rdna3.xml)",
     "--isa-xml=rdna3_5:$(location @amdgpu_isa_xml//:amdgpu_isa_rdna3_5.xml)",
     "--isa-xml=rdna4:$(location @amdgpu_isa_xml//:amdgpu_isa_rdna4.xml)",
@@ -76,6 +77,7 @@ _AMDGPU_ISA_XML_INPUTS = [
     "@amdgpu_isa_xml//:amdgpu_isa_cdna2.xml",
     "@amdgpu_isa_xml//:amdgpu_isa_cdna3.xml",
     "@amdgpu_isa_xml//:amdgpu_isa_cdna4.xml",
+    "@amdgpu_isa_xml//:amdgpu_isa_rdna2.xml",
     "@amdgpu_isa_xml//:amdgpu_isa_rdna3.xml",
     "@amdgpu_isa_xml//:amdgpu_isa_rdna3_5.xml",
     "@amdgpu_isa_xml//:amdgpu_isa_rdna4.xml",
@@ -203,6 +205,34 @@ loom_generated_source_family(
         "cdna3_encoding_tables.c",
         "cdna4_descriptors.c",
         "cdna4_encoding_tables.c",
+    ],
+    visibility = _AMDGPU_TARGET_TABLE_VISIBILITY,
+)
+
+loom_generated_source_family(
+    name = "rdna2_gen",
+    args = [
+        "--primary-strings=$(rootpath :descriptor_strings.json)",
+        "--native-asm-values=$(rootpath :native_asm_values.json)",
+        "--shared-strings=$(rootpath //loom/src/loom/target/arch/amdgpu/contracts:instruction_strings.json)",
+        "--target=rdna2",
+        "--isa-xml=rdna2:$(rootpath @amdgpu_isa_xml//:amdgpu_isa_rdna2.xml)",
+    ] + loom_amdgpu_selected_descriptor_storage_generator_target_args(),
+    comment = "Generating RDNA2 runtime target table family",
+    generator = _AMDGPU_TARGET_TABLE_GENERATOR,
+    inputs = [
+        ":descriptor_strings.json",
+        ":native_asm_values.json",
+        "//loom/src/loom/target/arch/amdgpu/contracts:instruction_strings.json",
+        "@amdgpu_isa_xml//:amdgpu_isa_rdna2.xml",
+    ],
+    output_flags = [
+        "--descriptor-source",
+        "--encoding-source",
+    ],
+    outputs = [
+        "rdna2_descriptors.c",
+        "rdna2_encoding_tables.c",
     ],
     visibility = _AMDGPU_TARGET_TABLE_VISIBILITY,
 )
@@ -355,6 +385,19 @@ loom_cc_library(
     name = "rdna3",
     srcs = [":rdna3_descriptors.c"],
     target_compatible_with = loom_amdgpu_descriptor_table_compatible_with("rdna3"),
+    deps = [
+        ":descriptor_identities",
+        ":descriptor_strings",
+        ":native_asm_values",
+        "//loom/src/loom/codegen/low:descriptors",
+        "//loom/src/loom/target/arch/amdgpu/contracts:instruction_strings",
+    ],
+)
+
+loom_cc_library(
+    name = "rdna2",
+    srcs = [":rdna2_descriptors.c"],
+    target_compatible_with = loom_amdgpu_descriptor_table_compatible_with("rdna2"),
     deps = [
         ":descriptor_identities",
         ":descriptor_strings",

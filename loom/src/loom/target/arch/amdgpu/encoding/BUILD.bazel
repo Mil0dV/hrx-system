@@ -140,6 +140,16 @@ loom_cc_library(
 )
 
 loom_cc_library(
+    name = "rdna2_encoding_tables",
+    srcs = ["//loom/src/loom/target/arch/amdgpu/descriptors:rdna2_encoding_tables.c"],
+    target_compatible_with = loom_amdgpu_descriptor_table_compatible_with("rdna2"),
+    deps = [
+        ":encoding_defs",
+        "//runtime/src/iree/base",
+    ],
+)
+
+loom_cc_library(
     name = "rdna3_5_encoding_tables",
     srcs = ["//loom/src/loom/target/arch/amdgpu/descriptors:rdna3_5_encoding_tables.c"],
     target_compatible_with = loom_amdgpu_descriptor_table_compatible_with("rdna3_5"),

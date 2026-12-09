@@ -36,6 +36,13 @@ set(_LOOM_AMDGPU_SUPPORTED_EXACT_PROCESSORS
   "gfx1172"
   "gfx1251"
   "gfx90a"
+  "gfx1030"
+  "gfx1031"
+  "gfx1032"
+  "gfx1033"
+  "gfx1034"
+  "gfx1035"
+  "gfx1036"
 )
 
 set(_LOOM_AMDGPU_SUPPORTED_CODE_OBJECT_PROCESSORS
@@ -67,6 +74,13 @@ set(_LOOM_AMDGPU_SUPPORTED_DESCRIPTOR_BACKED_PROCESSORS
   "gfx1172"
   "gfx1251"
   "gfx90a"
+  "gfx1030"
+  "gfx1031"
+  "gfx1032"
+  "gfx1033"
+  "gfx1034"
+  "gfx1035"
+  "gfx1036"
   "gfx9-4-generic"
   "gfx11-generic"
   "gfx12-generic"
@@ -99,6 +113,13 @@ set(_LOOM_AMDGPU_SUPPORTED_TARGETS
   "gfx9-4-generic"
   "gfx1250-strict"
   "gfx90a"
+  "gfx1030"
+  "gfx1031"
+  "gfx1032"
+  "gfx1033"
+  "gfx1034"
+  "gfx1035"
+  "gfx1036"
 )
 
 set(_LOOM_AMDGPU_DESCRIPTOR_SET_CAPABILITIES
@@ -111,6 +132,7 @@ set(_LOOM_AMDGPU_DESCRIPTOR_SET_CAPABILITIES
   "descriptor_set_rdna4m_core"
   "descriptor_set_rdna4_gfx1251_core"
   "descriptor_set_cdna2_core"
+  "descriptor_set_rdna2_core"
   "descriptor_set_gfx9_4_generic_core"
   "descriptor_set_gfx11_generic_core"
   "descriptor_set_gfx12_generic_core"
@@ -228,6 +250,23 @@ set(_LOOM_AMDGPU_DESCRIPTOR_SET_GENERATOR_TARGET_descriptor_set_cdna2_core "cdna
 set(_LOOM_AMDGPU_LOW_DESCRIPTOR_HEADER_descriptor_set_cdna2_core "loom/target/arch/amdgpu/descriptors/cdna2_descriptors.h")
 set(_LOOM_AMDGPU_LOW_DESCRIPTOR_PROVIDER_SYMBOL_descriptor_set_cdna2_core "loom_amdgpu_cdna2_core_descriptor_set")
 set(_LOOM_AMDGPU_DESCRIPTOR_SET_DEFINE_descriptor_set_cdna2_core "LOOM_AMDGPU_DESCRIPTOR_SET_CDNA2_CORE")
+
+set(_LOOM_AMDGPU_DESCRIPTOR_SET_KEY_descriptor_set_rdna2_core "amdgpu.rdna2.core")
+set(_LOOM_AMDGPU_DESCRIPTOR_SET_EXACT_PROCESSORS_descriptor_set_rdna2_core
+  "gfx1030"
+  "gfx1031"
+  "gfx1032"
+  "gfx1033"
+  "gfx1034"
+  "gfx1035"
+  "gfx1036"
+)
+set(_LOOM_AMDGPU_DESCRIPTOR_SET_GENERIC_PROCESSORS_descriptor_set_rdna2_core
+)
+set(_LOOM_AMDGPU_DESCRIPTOR_SET_GENERATOR_TARGET_descriptor_set_rdna2_core "rdna2")
+set(_LOOM_AMDGPU_LOW_DESCRIPTOR_HEADER_descriptor_set_rdna2_core "loom/target/arch/amdgpu/descriptors/rdna2_descriptors.h")
+set(_LOOM_AMDGPU_LOW_DESCRIPTOR_PROVIDER_SYMBOL_descriptor_set_rdna2_core "loom_amdgpu_rdna2_core_descriptor_set")
+set(_LOOM_AMDGPU_DESCRIPTOR_SET_DEFINE_descriptor_set_rdna2_core "LOOM_AMDGPU_DESCRIPTOR_SET_RDNA2_CORE")
 
 set(_LOOM_AMDGPU_DESCRIPTOR_SET_KEY_descriptor_set_gfx9_4_generic_core "amdgpu.gfx9_4.generic.core")
 set(_LOOM_AMDGPU_DESCRIPTOR_SET_EXACT_PROCESSORS_descriptor_set_gfx9_4_generic_core

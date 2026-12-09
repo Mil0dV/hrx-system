@@ -1,0 +1,71 @@
+// Copyright 2026 The IREE Authors
+//
+// Licensed under the Apache License v2.0 with LLVM Exceptions.
+// See https://llvm.org/LICENSE.txt for license information.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+// Physical execution identity excludes transient wave and SIMD slots.
+// gfx10.3 HW_ID1 (hwreg 23) has gfx11's layout: WGP_ID[13:10], SA_ID[16], SE_ID[20:18].
+template.decl @execution_resource_id() -> (i32)
+
+low.func.def target<amdgpu.rdna2.core> @execution_resource_rdna2() -> (reg<amdgpu.sgpr>, reg<amdgpu.sgpr>) asm {
+  %hardware = s_getreg_b32 {hwreg = 63511}
+  %domain = s_mov_b32 0
+  return %hardware, %domain
+}
+
+amdgpu.target<gfx1030> @resource_gfx1030_target
+template.def<@execution_resource_id> target(@resource_gfx1030_target) @resource_gfx1030() -> (i32) {
+  %hardware, %domain = low.invoke @execution_resource_rdna2() : () -> (i32, i32)
+  %mask = scalar.constant 1915904 : i32
+  %id = scalar.andi %hardware, %mask : i32
+  template.return %id : i32
+}
+
+amdgpu.target<gfx1031> @resource_gfx1031_target
+template.def<@execution_resource_id> target(@resource_gfx1031_target) @resource_gfx1031() -> (i32) {
+  %hardware, %domain = low.invoke @execution_resource_rdna2() : () -> (i32, i32)
+  %mask = scalar.constant 1915904 : i32
+  %id = scalar.andi %hardware, %mask : i32
+  template.return %id : i32
+}
+
+amdgpu.target<gfx1032> @resource_gfx1032_target
+template.def<@execution_resource_id> target(@resource_gfx1032_target) @resource_gfx1032() -> (i32) {
+  %hardware, %domain = low.invoke @execution_resource_rdna2() : () -> (i32, i32)
+  %mask = scalar.constant 1915904 : i32
+  %id = scalar.andi %hardware, %mask : i32
+  template.return %id : i32
+}
+
+amdgpu.target<gfx1033> @resource_gfx1033_target
+template.def<@execution_resource_id> target(@resource_gfx1033_target) @resource_gfx1033() -> (i32) {
+  %hardware, %domain = low.invoke @execution_resource_rdna2() : () -> (i32, i32)
+  %mask = scalar.constant 1915904 : i32
+  %id = scalar.andi %hardware, %mask : i32
+  template.return %id : i32
+}
+
+amdgpu.target<gfx1034> @resource_gfx1034_target
+template.def<@execution_resource_id> target(@resource_gfx1034_target) @resource_gfx1034() -> (i32) {
+  %hardware, %domain = low.invoke @execution_resource_rdna2() : () -> (i32, i32)
+  %mask = scalar.constant 1915904 : i32
+  %id = scalar.andi %hardware, %mask : i32
+  template.return %id : i32
+}
+
+amdgpu.target<gfx1035> @resource_gfx1035_target
+template.def<@execution_resource_id> target(@resource_gfx1035_target) @resource_gfx1035() -> (i32) {
+  %hardware, %domain = low.invoke @execution_resource_rdna2() : () -> (i32, i32)
+  %mask = scalar.constant 1915904 : i32
+  %id = scalar.andi %hardware, %mask : i32
+  template.return %id : i32
+}
+
+amdgpu.target<gfx1036> @resource_gfx1036_target
+template.def<@execution_resource_id> target(@resource_gfx1036_target) @resource_gfx1036() -> (i32) {
+  %hardware, %domain = low.invoke @execution_resource_rdna2() : () -> (i32, i32)
+  %mask = scalar.constant 1915904 : i32
+  %id = scalar.andi %hardware, %mask : i32
+  template.return %id : i32
+}

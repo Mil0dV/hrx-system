@@ -475,6 +475,47 @@ def parse_amdgpu_isa_xml_path_for_instruction_encodings(
     )
 
 
+# The RDNA2 document spells instructions, encodings and some fields the way the
+# RDNA3 overlays do not (rdna2_names.py). Its demands are written in RDNA3
+# spellings and include rows RDNA2 lacks (dropped by its descriptor set), so it is
+# parsed whole, respelled, and narrowed to the demands it can answer.
+_RDNA2_ISA_KEY = "rdna2"
+
+
+def _rdna2_spec_for_demands(
+    path: str | Path,
+    instruction_encoding_names: Mapping[str, Iterable[str] | None],
+) -> AmdgpuIsaSpec:
+    from dataclasses import replace
+
+    from .rdna2_names import with_rdna3_names
+
+    spec = with_rdna3_names(parse_amdgpu_isa_xml_path(path))
+    by_name = spec.instruction_map(include_aliases=True)
+    selected: dict[str, AmdgpuIsaInstruction] = {}
+    for name in instruction_encoding_names:
+        instruction = by_name.get(name)
+        if instruction is not None:
+            selected[instruction.name] = instruction
+    # Only the encodings the selected instructions use, as a demand-driven parse
+    # would hold (the full document also has 160-bit MIMG NSA packets).
+    used = {
+        encoding.encoding_name
+        for instruction in selected.values()
+        for encoding in instruction.encodings
+    }
+    return replace(
+        spec,
+        instructions=tuple(selected.values()),
+        encodings=tuple(encoding for encoding in spec.encodings if encoding.name in used),
+        partitioned_operand_uses=tuple(
+            use
+            for use in spec.partitioned_operand_uses
+            if use.instruction_name in selected and use.encoding_name in used
+        ),
+    )
+
+
 def parse_amdgpu_isa_xml_paths_for_instructions(
     paths_by_isa_key: Mapping[str, str | Path],
     instruction_names_by_isa_key: Mapping[str, Iterable[str]],
@@ -496,9 +537,16 @@ def parse_amdgpu_isa_xml_paths_for_instructions(
             + "; ".join(details)
         )
     return {
-        isa_key: parse_amdgpu_isa_xml_path_for_instructions(
-            paths_by_isa_key[isa_key],
-            instruction_names,
+        isa_key: (
+            _rdna2_spec_for_demands(
+                paths_by_isa_key[isa_key],
+                {name: None for name in instruction_names},
+            )
+            if isa_key == _RDNA2_ISA_KEY
+            else parse_amdgpu_isa_xml_path_for_instructions(
+                paths_by_isa_key[isa_key],
+                instruction_names,
+            )
         )
         for isa_key, instruction_names in instruction_names_by_isa_key.items()
     }
@@ -527,9 +575,15 @@ def parse_amdgpu_isa_xml_paths_for_instruction_encodings(
             + "; ".join(details)
         )
     return {
-        isa_key: parse_amdgpu_isa_xml_path_for_instruction_encodings(
-            paths_by_isa_key[isa_key],
-            instruction_encoding_names,
+        isa_key: (
+            _rdna2_spec_for_demands(
+                paths_by_isa_key[isa_key], instruction_encoding_names
+            )
+            if isa_key == _RDNA2_ISA_KEY
+            else parse_amdgpu_isa_xml_path_for_instruction_encodings(
+                paths_by_isa_key[isa_key],
+                instruction_encoding_names,
+            )
         )
         for isa_key, instruction_encoding_names in (
             instruction_encoding_names_by_isa_key.items()

@@ -18,6 +18,7 @@ exports_files(
         "gfx1250_a0.loom",
         "gfx1251.loom",
         "kernel.loom",
+        "rdna2.loom",
         "rdna3.loom",
         "rdna35.loom",
         "rdna4.loom",
