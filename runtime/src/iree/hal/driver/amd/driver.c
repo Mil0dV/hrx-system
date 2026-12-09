@@ -147,9 +147,19 @@ static iree_status_t iree_hal_amd_driver_query_gpu_support(
       .type = AMDF_STRUCTURE_TYPE_GPU_ENDPOINT_INFO,
       .structure_size = sizeof(info),
   };
-  iree_status_t status = IREE_HAL_AMD_STATUS_FROM_AMDF(
-      gpu->endpoint_query_info(endpoint, &info), "gpu.endpoint_query_info");
-  if (iree_status_is_ok(status) && out_native_identity) {
+  // An endpoint the GPU extension cannot describe (for example an integrated
+  // GPU that the platform layer does not support) is not usable for execution.
+  // Report it as unsupported so discovery skips it instead of failing the whole
+  // driver and hiding the other, usable endpoints.
+  const amdf_status_t query_status = gpu->endpoint_query_info(endpoint, &info);
+  const bool query_unsupported =
+      amdf_status_domain(query_status) == AMDF_STATUS_DOMAIN_API &&
+      amdf_status_code(query_status) == AMDF_STATUS_CODE_UNSUPPORTED;
+  iree_status_t status =
+      query_unsupported ? iree_ok_status()
+                        : IREE_HAL_AMD_STATUS_FROM_AMDF(
+                              query_status, "gpu.endpoint_query_info");
+  if (iree_status_is_ok(status) && !query_unsupported && out_native_identity) {
     amdf_endpoint_info_t endpoint_info = {
         .type = AMDF_STRUCTURE_TYPE_ENDPOINT_INFO,
         .structure_size = sizeof(endpoint_info),
@@ -160,7 +170,7 @@ static iree_status_t iree_hal_amd_driver_query_gpu_support(
     *out_native_identity = endpoint_info.native_identity;
   }
   bool supported = false;
-  if (iree_status_is_ok(status)) {
+  if (iree_status_is_ok(status) && !query_unsupported) {
     status = iree_hal_amd_gpu_device_query_support(fabric->api, endpoint,
                                                    &supported);
   }
@@ -173,7 +183,7 @@ static iree_status_t iree_hal_amd_driver_query_gpu_support(
     status = iree_status_join(
         status, IREE_HAL_AMD_STATUS_FROM_AMDF(close_status, "endpoint_close"));
   }
-  if (iree_status_is_ok(status)) {
+  if (iree_status_is_ok(status) && !query_unsupported) {
     *out_architecture = amdf_gpu_endpoint_architecture(&info);
     *out_unique_id = info.unique_id;
     *out_supported = supported;

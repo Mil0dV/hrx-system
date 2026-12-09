@@ -1625,11 +1625,14 @@ static iree_status_t iree_hal_vulkan_logical_device_initialize_from_plan(
   IREE_ASSERT_ARGUMENT(device_options);
   IREE_ASSERT_ARGUMENT(create_params);
 
-  iree_status_t status =
-      iree_hal_vulkan_logical_device_initialize_proactor(device, create_params);
+  // Device symbols first: the logical device already exists, and destroy()
+  // calls vkDestroyDevice through them on any later failure. Loading them after
+  // the proactor made a proactor failure jump to a NULL vkDestroyDevice.
+  iree_status_t status = iree_hal_vulkan_libvulkan_load_device_syms(
+      &device->instance.syms, device->logical_device, &device->syms);
   if (iree_status_is_ok(status)) {
-    status = iree_hal_vulkan_libvulkan_load_device_syms(
-        &device->instance.syms, device->logical_device, &device->syms);
+    status = iree_hal_vulkan_logical_device_initialize_proactor(device,
+                                                                create_params);
   }
   if (iree_status_is_ok(status)) {
     status = iree_hal_vulkan_debug_utils_initialize(

@@ -165,9 +165,12 @@ iree_status_t iree_async_proactor_io_uring_probe_buffer_clone(
     result = iree_io_uring_ring_register(
         ring, IREE_IORING_REGISTER_CLONE_BUFFERS, &clone, 1);
   }
+  // EBUSY: a kernel whose clone cannot replace an existing destination table
+  // (no IORING_REGISTER_DST_REPLACE) refuses the probe's clone; that is the
+  // optional feature being absent, not a reason to fail proactor creation.
   const bool unavailable = result == -EINVAL || result == -ENOSYS ||
                            result == -EOPNOTSUPP || result == -EPERM ||
-                           result == -EACCES;
+                           result == -EACCES || result == -EBUSY;
   if (result >= 0) {
     bool preserves_suffix = false;
     result = iree_async_proactor_io_uring_probe_clone_suffix(
